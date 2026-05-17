@@ -1,17 +1,13 @@
-import io
 import re
 
 import gradio as gr
 import torch
 import torchvision.transforms as T
-import uvicorn
-from fastapi import FastAPI, File, UploadFile
 from PIL import Image
 from transformers import ViTForImageClassification
 
 MODEL_NAME = "google/vit-base-patch16-224"
 
-# ViT-base-patch16-224 expects 224x224, normalized with mean/std=0.5
 _transform = T.Compose([
     T.Resize(256),
     T.CenterCrop(224),
@@ -52,26 +48,4 @@ with gr.Blocks(title="Image Prediction API") as demo:
     submit_btn = gr.Button("Submit")
     submit_btn.click(fn=predict, inputs=image_input, outputs=label_output)
 
-
-fastapi_app = FastAPI()
-
-
-@fastapi_app.get("/health")
-def health():
-    return {"status": "ok", "model": MODEL_NAME}
-
-
-@fastapi_app.post("/predict")
-async def predict_api(file: UploadFile = File(...)):
-    contents = await file.read()
-    image = Image.open(io.BytesIO(contents))
-    predictions = predict(image)
-    pred_list = [{"label": k, "confidence": v} for k, v in predictions.items()]
-    top_prediction = pred_list[0]["label"] if pred_list else ""
-    return {"predictions": pred_list, "top_prediction": top_prediction}
-
-
-app = gr.mount_gradio_app(fastapi_app, demo, path="/")
-
-if __name__ == "__main__":
-    uvicorn.run(fastapi_app, host="0.0.0.0", port=7860)
+demo.launch(server_name="0.0.0.0", server_port=7860)
